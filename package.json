@@ -1,0 +1,33 @@
+{
+  "name": "opencode-merge",
+  "version": "0.1.0",
+  "description": "OpenCode plugin: /merge watches PRs and merges each one at the first moment every check passes.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "skills",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "github",
+    "merge",
+    "pull-request"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@opencode/plugin": "2.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
