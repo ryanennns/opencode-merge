@@ -128,6 +128,17 @@ describe("bundled merge skill", () => {
     assert.match(skill.content, /--match-head-commit/)
     assert.match(skill.content, /Never pass `--admin`/)
   })
+
+  test("squash-merges a stack from the top PR down", async () => {
+    const skill = await readMergeSkill()
+
+    assert.match(skill.description, /stack of PRs is squash-merged from the top PR down/)
+    assert.match(skill.content, /### Stacks: squash from the top/)
+    assert.match(skill.content, /Squash-merge a stack from the top PR down, never from the bottom up/)
+    assert.match(skill.content, /A stack is always squash-merged/)
+    assert.match(skill.content, /never merge a lower PR while a PR above it is open/)
+    assert.doesNotMatch(skill.content, /merge from the bottom PR up/)
+  })
 })
 
 describe("setupMerge", () => {

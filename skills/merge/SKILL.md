@@ -1,6 +1,6 @@
 ---
 name: merge
-description: "Watch one or more GitHub PRs and merge each one at the first moment it is mergeable with every check passing. The /merge command queues this as a /goalq goal; it is the follow-up to /ready. Load it when a goal or the user asks to merge PRs once they are ready."
+description: "Watch one or more GitHub PRs and merge each one at the first moment it is mergeable with every check passing. The /merge command queues this as a /goalq goal; it is the follow-up to /ready. A stack of PRs is squash-merged from the top PR down. Load it when a goal or the user asks to merge PRs once they are ready."
 ---
 
 # Merge — watch PRs and merge them once they are ready
@@ -23,7 +23,7 @@ Use the first rule that matches:
 
 If none of these gives you a PR, you are blocked. Say so and stop.
 
-For a stack, merge from the bottom PR up. Never merge a PR while the PR it is based on is still open.
+When the target PRs are stacked together, squash-merge the stack from the top PR down (§ 5, Stacks: squash from the top). Never merge a lower PR in the stack while a PR above it is still open.
 
 ## 2. Repo rules come first
 
@@ -32,7 +32,7 @@ Where a repo rule forbids merging, or a step this skill takes, the repo rule win
 
 ## 3. The watch loop
 
-Repeat for each PR, bottom of the stack first, until it is merged or blocked.
+Repeat for each PR until it is merged or blocked. For a stack, start at the top PR and work down (§ 5, Stacks: squash from the top).
 
 ### a. Triage (read-only)
 
@@ -94,7 +94,7 @@ Merge a PR only when all of these hold on one triage of its **current head**:
 - `mergeStateStatus` is `CLEAN` or `HAS_HOOKS`. `UNSTABLE` means a check failed, so it is not a pass.
 - Every check on the head completed as passed, skipped or neutral. None failed, and none are queued or running.
 - `reviewDecision` is not `CHANGES_REQUESTED`.
-- For a stacked PR, the PR below it is merged and this PR's base is now the stack's base branch.
+- For a stacked PR, every PR above it in the stack is merged, and every PR in the stack passed this gate on its own head before the first of them merged.
 
 When a PR has no checks at all, wait two minutes and triage again, since checks can take a moment to appear after a push.
 If there are still none and the repo runs no checks on PRs, the checks part of the gate holds.
@@ -102,7 +102,7 @@ If there are still none and the repo runs no checks on PRs, the checks part of t
 ## 5. Merge
 
 1. Note the head SHA from the triage that passed the gate.
-2. Pick the merge method. Use the one the user named, if any. Otherwise read the repo settings and take the first allowed of squash, rebase, merge commit:
+2. Pick the merge method. A stack is always squash-merged. If the repo does not allow squash merges, a stack is blocked: say so and stop. For a single PR, use the method the user named, if any. Otherwise read the repo settings and take the first allowed of squash, rebase, merge commit:
 
    ```bash
    gh repo view --json squashMergeAllowed,rebaseMergeAllowed,mergeCommitAllowed
@@ -126,10 +126,25 @@ If there are still none and the repo runs no checks on PRs, the checks part of t
    gh pr view <PR> --json state,mergedAt,mergeCommit,url
    ```
 
-### Stacks
+### Stacks: squash from the top
 
-After you merge a PR, check the PR above it. Wait for it to be retargeted onto the stack's base branch and for its checks to run on that base, then start its loop at § 3a.
-If it was not retargeted, or it now conflicts, you are blocked. Say what happened and suggest `/ready`.
+PRs are stacked together when each one's base branch is the head branch of the PR below it, and the bottom PR's base is the stack's base branch (usually `main`).
+Read `baseRefName` and `headRefName` from triage to find the order. PRs that do not chain this way are not a stack: merge each on its own.
+
+Squash-merge a stack from the top PR down, never from the bottom up:
+
+1. Wait until every PR in the stack passes the merge gate (§ 4) on its own current head. Do not start while any of them is blocked or waiting: a stack merges whole or not at all.
+2. Squash-merge the top PR into the branch below it, pinned to its head: `gh pr merge <top PR> --squash --match-head-commit <sha>`. Its base is the next PR's head branch, so this adds one commit to that branch.
+3. That commit is a new head for the PR below. Triage it again (§ 3a) and wait for its checks to pass on the new head before you merge it.
+4. Repeat down the stack, one PR at a time. The bottom PR merges last, into the stack's base branch, as one squash commit that carries the whole stack.
+5. Confirm each PR as it merges (step 6 above).
+
+Never retarget, rebase or force-push a stack PR to merge it, and never merge a lower PR while a PR above it is open.
+Merging bottom-up in a squash-only repo leaves every branch above on commits the base branch no longer has, so each one needs a rebase and a force-push before it can merge.
+Top-down avoids that: each squash lands on the branch the next PR down already holds, nothing above needs updating, and every PR in the stack ends up merged.
+
+If a merge fails or a fresh triage shows a block partway down, stop there.
+Report which PRs merged and which did not, and suggest `/ready` for the PR that is blocked.
 
 ## 6. When you are blocked
 
@@ -141,6 +156,7 @@ Stop and tell the user exactly what you need:
 - A reviewer requested changes.
 - A PR has waited two hours on a person with no change.
 - A repo rule forbids the merge.
+- The PRs form a stack and the repo does not allow squash merges.
 
 Never work around a block by merging with `--admin`, disabling a check, or dismissing a review.
 
