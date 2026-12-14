@@ -38,7 +38,7 @@ A PR merges only when one triage of its current head shows all of these:
 - `mergeable` is `MERGEABLE` and `mergeStateStatus` is `CLEAN` (or `HAS_HOOKS`).
 - Every check passed, or was skipped or neutral. None failed and none are still running.
 - No reviewer has requested changes.
-- For a stack, the PR below it has merged.
+- For a stack, every PR above it has merged, and every PR in the stack passed the gate before the first one merged.
 
 ### What it never does
 
@@ -51,7 +51,10 @@ An infrastructure failure (a dead runner, a network timeout) is re-run once. A s
 as real.
 
 The merge method is the one you name, otherwise the first the repo allows of squash, rebase and merge
-commit. Stacks merge bottom-up. Repo rules in `AGENTS.md` / `CLAUDE.md` win over the skill.
+commit. A stack is always squash-merged from the top down: the top PR squashes into the branch below it,
+that PR's checks run on its new head and it squashes into the next branch down, and the bottom PR merges
+last into the base branch as one commit carrying the whole stack. No branch above needs a rebase or a
+force-push. Repo rules in `AGENTS.md` / `CLAUDE.md` win over the skill.
 
 ## Install
 
